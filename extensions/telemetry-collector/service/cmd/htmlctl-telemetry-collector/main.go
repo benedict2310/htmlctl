@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/benedict2310/htmlctl/extensions/telemetry-collector/service/internal/config"
+	"github.com/benedict2310/htmlctl/extensions/telemetry-collector/service/internal/observability"
 	"github.com/benedict2310/htmlctl/extensions/telemetry-collector/service/internal/server"
 )
 
@@ -38,25 +39,43 @@ func runServe() error {
 	if err != nil {
 		return err
 	}
+
+	otelCtx, otelCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	otelShutdown, otelEnabled, err := observability.Configure(otelCtx)
+	otelCancel()
+	if err != nil {
+		return fmt.Errorf("configure OpenTelemetry: %w", err)
+	}
+	if otelEnabled {
+		log.Printf("OpenTelemetry tracing enabled")
+		defer func() {
+			if err := observability.ShutdownWithTimeout(context.Background(), otelShutdown, 5*time.Second); err != nil {
+				log.Printf("OpenTelemetry shutdown failed: %v", err)
+			}
+		}()
+	}
+
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
 	}
 	defer ln.Close()
 
+	appHandler := server.New(server.Options{
+		Logger:        log.Default(),
+		PublicBaseURL: cfg.PublicBaseURL,
+		AllowedEvents: cfg.AllowedEvents,
+		MaxBodyBytes:  cfg.MaxBodyBytes,
+		MaxEvents:     cfg.MaxEvents,
+		Forwarder: server.HTTPForwarder{
+			BaseURL: cfg.HTMLSERVDBaseURL,
+			Token:   cfg.HTMLSERVDToken,
+		},
+	})
+
 	httpServer := &http.Server{
-		Addr: cfg.HTTPAddr,
-		Handler: server.New(server.Options{
-			Logger:        log.Default(),
-			PublicBaseURL: cfg.PublicBaseURL,
-			AllowedEvents: cfg.AllowedEvents,
-			MaxBodyBytes:  cfg.MaxBodyBytes,
-			MaxEvents:     cfg.MaxEvents,
-			Forwarder: server.HTTPForwarder{
-				BaseURL: cfg.HTMLSERVDBaseURL,
-				Token:   cfg.HTMLSERVDToken,
-			},
-		}),
+		Addr:              cfg.HTTPAddr,
+		Handler:           observability.Handler(appHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

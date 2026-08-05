@@ -37,6 +37,7 @@ type Config struct {
 	CaddyBinaryPath       string          `yaml:"caddyBinaryPath"`
 	CaddyConfigBackupPath string          `yaml:"caddyConfigBackupPath"`
 	CaddyAutoHTTPS        bool            `yaml:"caddyAutoHTTPS"`
+	CaddyAccessLogPath    string          `yaml:"caddyAccessLogPath"`
 	APIToken              string          `yaml:"apiToken,omitempty"`
 	API                   APIConfig       `yaml:"api,omitempty"`
 	Telemetry             TelemetryConfig `yaml:"telemetry,omitempty"`
@@ -73,6 +74,7 @@ func DefaultConfig() Config {
 		CaddyBinaryPath:       DefaultCaddyBinary,
 		CaddyConfigBackupPath: "",
 		CaddyAutoHTTPS:        true,
+		CaddyAccessLogPath:    "",
 		APIToken:              "",
 		API:                   APIConfig{},
 		Telemetry: TelemetryConfig{
@@ -152,6 +154,9 @@ func LoadConfig(configPath string) (Config, error) {
 			return cfg, fmt.Errorf("parse HTMLSERVD_CADDY_AUTO_HTTPS=%q: %w", v, err)
 		}
 		cfg.CaddyAutoHTTPS = parsed
+	}
+	if v := strings.TrimSpace(os.Getenv("HTMLSERVD_CADDY_ACCESS_LOG_PATH")); v != "" {
+		cfg.CaddyAccessLogPath = v
 	}
 	if v := strings.TrimSpace(os.Getenv("HTMLSERVD_API_TOKEN")); v != "" {
 		cfg.APIToken = v
@@ -237,6 +242,9 @@ func (c Config) Validate() error {
 	}
 	if c.Telemetry.Enabled && apiToken == "" && nestedToken == "" {
 		return fmt.Errorf("telemetry enabled requires api token")
+	}
+	if strings.ContainsAny(strings.TrimSpace(c.CaddyAccessLogPath), "\n\r{}") {
+		return fmt.Errorf("caddy access log path contains forbidden characters")
 	}
 	if c.Telemetry.MaxBodyBytes < 0 {
 		return fmt.Errorf("telemetry maxBodyBytes must be >= 0")

@@ -449,6 +449,20 @@ htmlctl domain add example.com --context prod
 
 `htmlservd` is designed to run behind nothing — Caddy handles TLS termination directly. Port 9400 (the API) stays loopback-only; `htmlctl` reaches it via SSH port-forward.
 
+### OpenTelemetry
+
+`htmlservd` exports HTTP server spans and structured `slog` records through standard OpenTelemetry OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. No vendor SDK or application token configuration is required. Copy the placeholder-based [`docs/setup/htmlservd.env.example`](docs/setup/htmlservd.env.example) values into `/etc/htmlservd/env`; never put a real ingest token in source control.
+
+```dotenv
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otel-collector.example.com
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <OTLP_INGEST_TOKEN>
+OTEL_SERVICE_NAME=htmlservd
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production
+```
+
+Restart `htmlservd` after changing its environment file. With no OTLP endpoint, telemetry remains disabled and no exporter is started. Use `https` for remote collectors; an `http` endpoint is appropriate only for a trusted local collector because OTLP headers can carry credentials.
+
 ---
 
 ## Install
@@ -485,6 +499,7 @@ docker build --target htmlctl -t htmlctl:local .               # CLI-only image
 | [`docs/guides/first-deploy-docker.md`](docs/guides/first-deploy-docker.md) | Full Docker quickstart and end-to-end deployment flow |
 | [`docs/guides/showcase-demo.md`](docs/guides/showcase-demo.md) | Repeatable showcase demo recording flow |
 | [`docs/setup/hetzner-htmlservd.md`](docs/setup/hetzner-htmlservd.md) | VPS setup runbook |
+| [`docs/setup/htmlservd.env.example`](docs/setup/htmlservd.env.example) | Placeholder-only systemd environment file with standard OTLP settings |
 | [`docs/technical-spec.md`](docs/technical-spec.md) | Architecture, API, and resource model |
 | [`docs/reference/docker-images.md`](docs/reference/docker-images.md) | Docker image reference |
 

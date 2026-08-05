@@ -34,6 +34,7 @@ type Site struct {
 type ConfigOptions struct {
 	DisableAutoHTTPS bool
 	TelemetryPort    int
+	AccessLogPath    string
 }
 
 func GenerateConfig(sites []Site) (string, error) {
@@ -43,6 +44,15 @@ func GenerateConfig(sites []Site) (string, error) {
 func GenerateConfigWithOptions(sites []Site, opts ConfigOptions) (string, error) {
 	if opts.TelemetryPort < 0 || opts.TelemetryPort > 65535 {
 		return "", fmt.Errorf("telemetry port must be in range 0..65535")
+	}
+	accessLogPath := strings.TrimSpace(opts.AccessLogPath)
+	if accessLogPath != "" {
+		if !filepath.IsAbs(accessLogPath) {
+			return "", fmt.Errorf("access log path must be absolute")
+		}
+		if strings.ContainsAny(accessLogPath, "\n\r\t {}\"'`") {
+			return "", fmt.Errorf("access log path contains forbidden characters")
+		}
 	}
 
 	ordered := append([]Site(nil), sites...)
@@ -155,6 +165,12 @@ func GenerateConfigWithOptions(sites []Site, opts ConfigOptions) (string, error)
 			continue
 		}
 		fmt.Fprintf(&b, "\troot * %s\n", root)
+		if accessLogPath != "" {
+			b.WriteString("\tlog {\n")
+			fmt.Fprintf(&b, "\t\toutput file %s\n", accessLogPath)
+			b.WriteString("\t\tformat json\n")
+			b.WriteString("\t}\n")
+		}
 		if opts.TelemetryPort > 0 {
 			b.WriteString("\thandle /collect/v1/events* {\n")
 			fmt.Fprintf(&b, "\t\treverse_proxy 127.0.0.1:%d\n", opts.TelemetryPort)

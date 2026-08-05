@@ -8,7 +8,9 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/benedict2310/htmlctl/internal/observability"
 	"github.com/benedict2310/htmlctl/internal/server"
 )
 
@@ -36,6 +38,21 @@ func run(args []string) error {
 	}
 	if *requireAuth && strings.TrimSpace(cfg.APIToken) == "" {
 		return fmt.Errorf("api authentication required but no token is configured (set api.token or HTMLSERVD_API_TOKEN)")
+	}
+
+	otelCtx, otelCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	otelShutdown, otelEnabled, err := observability.Configure(otelCtx)
+	otelCancel()
+	if err != nil {
+		return fmt.Errorf("configure OpenTelemetry: %w", err)
+	}
+	if otelEnabled {
+		defer func() {
+			if shutdownErr := observability.ShutdownWithTimeout(context.Background(), otelShutdown, 5*time.Second); shutdownErr != nil {
+				// This deferred error must not replace the primary server error.
+				fmt.Fprintf(os.Stderr, "OpenTelemetry shutdown: %v\n", shutdownErr)
+			}
+		}()
 	}
 
 	logger, err := server.NewLogger(cfg.LogLevel)

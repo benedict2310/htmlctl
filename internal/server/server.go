@@ -16,6 +16,7 @@ import (
 	"github.com/benedict2310/htmlctl/internal/blob"
 	"github.com/benedict2310/htmlctl/internal/caddy"
 	dbpkg "github.com/benedict2310/htmlctl/internal/db"
+	"github.com/benedict2310/htmlctl/internal/observability"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -74,7 +75,7 @@ func New(cfg Config, logger *slog.Logger, version string) (*Server, error) {
 	mux.Handle("/api/v1/", authMiddleware(apiToken, logger)(apiMux))
 	srv.httpServer = &http.Server{
 		Addr:         cfg.ListenAddr(),
-		Handler:      mux,
+		Handler:      observability.Handler(mux),
 		ReadTimeout:  60 * time.Second,
 		WriteTimeout: 120 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -280,5 +281,5 @@ func NewLogger(level string) (*slog.Logger, error) {
 		return nil, err
 	}
 	h := slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: parsed})
-	return slog.New(h), nil
+	return slog.New(observability.SlogHandler(h)), nil
 }

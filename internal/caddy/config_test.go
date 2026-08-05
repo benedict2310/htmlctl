@@ -86,6 +86,37 @@ func TestGenerateConfigWithAutoHTTPSDisabled(t *testing.T) {
 	}
 }
 
+func TestGenerateConfigWithAccessLog(t *testing.T) {
+	cfg, err := GenerateConfigWithOptions([]Site{
+		{Domain: "example.com", Root: "/srv/sample/prod/current"},
+	}, ConfigOptions{AccessLogPath: "/var/log/caddy/futurelab-access.log"})
+	if err != nil {
+		t.Fatalf("GenerateConfigWithOptions() error = %v", err)
+	}
+	if !strings.Contains(cfg, "\tlog {\n\t\toutput file /var/log/caddy/futurelab-access.log\n\t\tformat json\n\t}") {
+		t.Fatalf("expected access log stanza in config, got:\n%s", cfg)
+	}
+}
+
+func TestGenerateConfigRejectsInvalidAccessLogPath(t *testing.T) {
+	cases := []string{
+		"/var/log/caddy/bad\npath.log",
+		"/var/log/caddy/bad path.log",
+		"/var/log/caddy/bad\"path.log",
+		"relative/access.log",
+	}
+	for _, path := range cases {
+		t.Run(path, func(t *testing.T) {
+			_, err := GenerateConfigWithOptions([]Site{
+				{Domain: "example.com", Root: "/srv/sample/prod/current"},
+			}, ConfigOptions{AccessLogPath: path})
+			if err == nil {
+				t.Fatal("expected invalid access log path error")
+			}
+		})
+	}
+}
+
 func TestGenerateConfigWithTelemetryProxy(t *testing.T) {
 	cfg, err := GenerateConfigWithOptions([]Site{
 		{Domain: "example.com", Root: "/srv/sample/prod/current"},

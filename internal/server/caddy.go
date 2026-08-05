@@ -88,6 +88,7 @@ func (s *Server) generateCaddyConfig(ctx context.Context) (string, error) {
 	return caddy.GenerateConfigWithOptions(sites, caddy.ConfigOptions{
 		DisableAutoHTTPS: !s.cfg.CaddyAutoHTTPS,
 		TelemetryPort:    s.telemetryProxyPort(),
+		AccessLogPath:    s.cfg.CaddyAccessLogPath,
 	})
 }
 

@@ -18,7 +18,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if !cfg.DBWAL {
 		t.Fatalf("expected DBWAL default true")
 	}
-	if cfg.CaddyfilePath != DefaultCaddyfilePath || cfg.CaddyBinaryPath != DefaultCaddyBinary {
+	if cfg.CaddyfilePath != DefaultCaddyfilePath || cfg.CaddyBinaryPath != DefaultCaddyBinary || cfg.CaddyAccessLogPath != "" {
 		t.Fatalf("unexpected caddy defaults: %#v", cfg)
 	}
 	if !cfg.CaddyAutoHTTPS {
@@ -102,6 +102,7 @@ func TestLoadConfigEnvOverridesFile(t *testing.T) {
 	t.Setenv("HTMLSERVD_CADDY_BINARY", "/usr/local/bin/caddy")
 	t.Setenv("HTMLSERVD_CADDY_CONFIG_BACKUP", "/tmp/caddy/Caddyfile.bak")
 	t.Setenv("HTMLSERVD_CADDY_AUTO_HTTPS", "false")
+	t.Setenv("HTMLSERVD_CADDY_ACCESS_LOG_PATH", "/var/log/caddy/futurelab-access.log")
 	t.Setenv("HTMLSERVD_API_TOKEN", "override-token")
 	t.Setenv("HTMLSERVD_TELEMETRY_ENABLED", "true")
 	t.Setenv("HTMLSERVD_TELEMETRY_MAX_BODY_BYTES", "12345")
@@ -116,7 +117,7 @@ func TestLoadConfigEnvOverridesFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadConfig() error = %v", err)
 	}
-	if cfg.BindAddr != "127.0.0.3" || cfg.Port != 9700 || cfg.DataDir != "/tmp/override" || cfg.LogLevel != "warn" || cfg.DBPath != "/tmp/override/db.sqlite" || cfg.DBWAL || cfg.CaddyfilePath != "/tmp/caddy/Caddyfile" || cfg.CaddyBinaryPath != "/usr/local/bin/caddy" || cfg.CaddyConfigBackupPath != "/tmp/caddy/Caddyfile.bak" || cfg.CaddyAutoHTTPS {
+	if cfg.BindAddr != "127.0.0.3" || cfg.Port != 9700 || cfg.DataDir != "/tmp/override" || cfg.LogLevel != "warn" || cfg.DBPath != "/tmp/override/db.sqlite" || cfg.DBWAL || cfg.CaddyfilePath != "/tmp/caddy/Caddyfile" || cfg.CaddyBinaryPath != "/usr/local/bin/caddy" || cfg.CaddyConfigBackupPath != "/tmp/caddy/Caddyfile.bak" || cfg.CaddyAutoHTTPS || cfg.CaddyAccessLogPath != "/var/log/caddy/futurelab-access.log" {
 		t.Fatalf("unexpected overridden config: %#v", cfg)
 	}
 	if cfg.APIToken != "override-token" {
@@ -228,6 +229,7 @@ func TestConfigValidateErrors(t *testing.T) {
 		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "", LogLevel: "info"},
 		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "/tmp/x", LogLevel: "bad"},
 		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "/tmp/x", LogLevel: "info", Telemetry: TelemetryConfig{Enabled: true}},
+		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "/tmp/x", LogLevel: "info", CaddyAccessLogPath: "/var/log/caddy/bad\npath.log"},
 		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "/tmp/x", LogLevel: "info", Telemetry: TelemetryConfig{MaxBodyBytes: -1}},
 		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "/tmp/x", LogLevel: "info", Telemetry: TelemetryConfig{MaxEvents: -1}},
 		{BindAddr: "127.0.0.1", Port: 9400, DataDir: "/tmp/x", LogLevel: "info", Telemetry: TelemetryConfig{RetentionDays: -1}},

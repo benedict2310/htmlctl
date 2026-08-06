@@ -97,10 +97,10 @@ func loadConfig() (config, error) {
 		return config{}, err
 	}
 	if traceEndpoint == "" {
-		traceEndpoint = endpoint
+		traceEndpoint = signalEndpoint(endpoint, "traces")
 	}
 	if logEndpoint == "" {
-		logEndpoint = endpoint
+		logEndpoint = signalEndpoint(endpoint, "logs")
 	}
 	if traceEndpoint == "" && logEndpoint == "" {
 		return config{}, nil
@@ -112,6 +112,20 @@ func loadConfig() (config, error) {
 		}
 	}
 	return config{Enabled: true, Endpoint: endpoint, TraceEndpoint: traceEndpoint, LogEndpoint: logEndpoint, Protocol: protocol}, nil
+}
+
+// signalEndpoint follows the OTLP environment-variable specification: the
+// generic endpoint is a base URL, while signal-specific endpoints are complete URLs.
+func signalEndpoint(endpoint, signal string) string {
+	if endpoint == "" {
+		return ""
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil {
+		return endpoint
+	}
+	parsed.Path = strings.TrimRight(parsed.Path, "/") + "/v1/" + signal
+	return parsed.String()
 }
 
 func validateHTTPProtocol(name string) error {

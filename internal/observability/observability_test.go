@@ -35,6 +35,21 @@ func TestLoadConfigAcceptsHTTPProtobuf(t *testing.T) {
 	}
 }
 
+func TestLoadConfigAppendsSignalPathsToGenericEndpoint(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://ingress.example.test/base")
+
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatalf("loadConfig() error = %v", err)
+	}
+	if got, want := cfg.TraceEndpoint, "https://ingress.example.test/base/v1/traces"; got != want {
+		t.Fatalf("TraceEndpoint = %q, want %q", got, want)
+	}
+	if got, want := cfg.LogEndpoint, "https://ingress.example.test/base/v1/logs"; got != want {
+		t.Fatalf("LogEndpoint = %q, want %q", got, want)
+	}
+}
+
 func TestLoadConfigSupportsSignalSpecificEndpoints(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "https://traces.example.test")

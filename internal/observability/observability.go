@@ -15,11 +15,13 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	apilog "go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/log/global"
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
@@ -36,6 +38,7 @@ type config struct {
 	Endpoint      string
 	TraceEndpoint string
 	LogEndpoint   string
+	MetricEndpoint string
 	Protocol      string
 }
 
@@ -72,14 +75,20 @@ func Configure(ctx context.Context) (shutdown func(context.Context) error, enabl
 	}
 	traceProvider := sdktrace.NewTracerProvider(traceOptions...)
 	logProvider := sdklog.NewLoggerProvider(logOptions...)
+	metricExporter, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(cfg.MetricEndpoint))
+	if err != nil {
+		return shutdown, false, fmt.Errorf("create OTLP HTTP metric exporter: %w", err)
+	}
+	meterProvider := sdkmetric.NewMeterProvider(sdkmetric.WithResource(resource), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)))
 	otel.SetTracerProvider(traceProvider)
+	otel.SetMeterProvider(meterProvider)
 	global.SetLoggerProvider(logProvider)
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
 		propagation.TraceContext{}, propagation.Baggage{},
 	))
 
 	return func(ctx context.Context) error {
-		return errors.Join(traceProvider.Shutdown(ctx), logProvider.Shutdown(ctx))
+		return errors.Join(traceProvider.Shutdown(ctx), logProvider.Shutdown(ctx), meterProvider.Shutdown(ctx))
 	}, true, nil
 }
 
@@ -89,6 +98,10 @@ func loadConfig() (config, error) {
 		return config{}, err
 	}
 	traceEndpoint, err := validateEndpoint("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
+	if err != nil {
+		return config{}, err
+	}
+	metricEndpoint, err := validateEndpoint("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT")
 	if err != nil {
 		return config{}, err
 	}
@@ -102,6 +115,9 @@ func loadConfig() (config, error) {
 	if logEndpoint == "" {
 		logEndpoint = signalEndpoint(endpoint, "logs")
 	}
+	if metricEndpoint == "" {
+		metricEndpoint = signalEndpoint(endpoint, "metrics")
+	}
 	if traceEndpoint == "" && logEndpoint == "" {
 		return config{}, nil
 	}
@@ -111,7 +127,7 @@ func loadConfig() (config, error) {
 			return config{}, err
 		}
 	}
-	return config{Enabled: true, Endpoint: endpoint, TraceEndpoint: traceEndpoint, LogEndpoint: logEndpoint, Protocol: protocol}, nil
+	return config{Enabled: true, Endpoint: endpoint, TraceEndpoint: traceEndpoint, LogEndpoint: logEndpoint, MetricEndpoint: metricEndpoint, Protocol: protocol}, nil
 }
 
 // signalEndpoint follows the OTLP environment-variable specification: the

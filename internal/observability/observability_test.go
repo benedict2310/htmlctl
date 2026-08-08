@@ -48,6 +48,9 @@ func TestLoadConfigAppendsSignalPathsToGenericEndpoint(t *testing.T) {
 	if got, want := cfg.LogEndpoint, "https://ingress.example.test/base/v1/logs"; got != want {
 		t.Fatalf("LogEndpoint = %q, want %q", got, want)
 	}
+	if got, want := cfg.MetricEndpoint, "https://ingress.example.test/base/v1/metrics"; got != want {
+		t.Fatalf("MetricEndpoint = %q, want %q", got, want)
+	}
 }
 
 func TestLoadConfigSupportsSignalSpecificEndpoints(t *testing.T) {
